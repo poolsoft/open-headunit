@@ -1901,6 +1901,14 @@ class HomeFragment : Fragment() {
     }
 
     private fun handleCarPlayOnlyAction(wireless: Boolean) {
+        if (!com.andrerinas.openheadunit.BuildConfig.CARPLAY_ENABLED) {
+            android.widget.Toast.makeText(
+                requireContext(),
+                "CarPlay bu hafif varyantta devre dışı",
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
         if (isCarPlayLive()) {
             openCarPlayProjection()
             return

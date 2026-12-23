@@ -63,6 +63,9 @@ class SystemOptimizer(private val context: Context) {
 
         // 3. View Mode Recommendation
         val recViewMode = when {
+            // XYAuto Lite (AC8227L / 2 GB): SurfaceView bypasses extra GPU/MDP composition copies.
+            com.andrerinas.openheadunit.BuildConfig.XYAUTO_LITE -> Settings.ViewMode.SURFACE
+
             // Very old devices (Android 4.x) often have distortion issues with SurfaceView,
             // so we recommend TextureView instead.
             Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP -> Settings.ViewMode.TEXTURE

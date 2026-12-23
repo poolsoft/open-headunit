@@ -116,6 +116,7 @@ android {
     }
 
     flavorDimensions.add("distribution")
+    flavorDimensions.add("profile")
     productFlavors {
         create("playstore") {
             dimension = "distribution"
@@ -124,6 +125,52 @@ android {
         create("github") {
             dimension = "distribution"
             // Default minSdk 16 from defaultConfig is used
+        }
+        create("full") {
+            dimension = "profile"
+            buildConfigField("boolean", "XYAUTO_LITE", "false")
+            buildConfigField("boolean", "CARPLAY_ENABLED", "true")
+        }
+        create("xyautoLite") {
+            dimension = "profile"
+            minSdk = 26
+            ndk {
+                abiFilters.clear()
+                abiFilters += "armeabi-v7a"
+            }
+            resourceConfigurations += listOf("tr", "en")
+            buildConfigField("boolean", "XYAUTO_LITE", "true")
+            buildConfigField("boolean", "CARPLAY_ENABLED", "true")
+            externalNativeBuild {
+                cmake {
+                    arguments += "-DHUR_DISABLE_FFMPEG=ON"
+                }
+            }
+        }
+        create("xyautoAaOnly") {
+            dimension = "profile"
+            minSdk = 26
+            ndk {
+                abiFilters.clear()
+                abiFilters += "armeabi-v7a"
+            }
+            resourceConfigurations += listOf("tr", "en")
+            buildConfigField("boolean", "XYAUTO_LITE", "true")
+            buildConfigField("boolean", "CARPLAY_ENABLED", "false")
+            externalNativeBuild {
+                cmake {
+                    arguments += "-DHUR_DISABLE_FFMPEG=ON"
+                }
+            }
+        }
+    }
+
+    sourceSets {
+        getByName("full") {
+            java.srcDir("src/carplayEnabled/java")
+        }
+        getByName("xyautoLite") {
+            java.srcDir("src/carplayEnabled/java")
         }
     }
 
@@ -254,16 +301,36 @@ android {
 
     applicationVariants.all {
         val variant = this
+        val profileSuffix = variant.productFlavors
+            .firstOrNull { it.dimension == "profile" }
+            ?.name
+            ?.takeIf { it != "full" }
+            ?.let { "_$it" }
+            ?: ""
         variant.outputs
             .map { it as com.android.build.gradle.internal.api.BaseVariantOutputImpl }
             .forEach { output ->
-                var outputFileName = "${variant.applicationId}_${variant.versionName}_debug.apk"
-                if(variant.buildType.name == "release") {
-                    outputFileName = "${variant.applicationId}_${variant.versionName}.apk"
-                    output.outputFileName = outputFileName
+                var outputFileName = "${variant.applicationId}_${variant.versionName}${profileSuffix}_debug.apk"
+                if (variant.buildType.name == "release") {
+                    outputFileName = "${variant.applicationId}_${variant.versionName}${profileSuffix}.apk"
                 }
                 output.outputFileName = outputFileName
             }
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val isLite = variant.productFlavors.any { (dim, name) ->
+            dim == "profile" && (name == "xyautoLite" || name == "xyautoAaOnly")
+        }
+        if (isLite) {
+            variant.packaging.jniLibs.excludes.addAll(
+                "**/libavcodec.so",
+                "**/libavutil.so",
+                "**/libswscale.so"
+            )
+        }
     }
 }
 
@@ -271,8 +338,9 @@ dependencies {
     // Conscrypt (Flavor specific: 2.6.1 for Playstore 16KB alignment; 2.5.3 for Github minSdk 16)
     "playstoreImplementation"("org.conscrypt:conscrypt-android:2.6.1")
     "githubImplementation"("org.conscrypt:conscrypt-android:2.5.3")
-    // Native CarPlay: X25519, Ed25519, HKDF and ChaCha20-Poly1305. Both flavors, so shared code compiles.
-    implementation("org.bouncycastle:bcprov-jdk18on:1.79")
+    // Native CarPlay: X25519, Ed25519, HKDF and ChaCha20-Poly1305. Excluded in xyautoAaOnly.
+    "fullImplementation"("org.bouncycastle:bcprov-jdk18on:1.79")
+    "xyautoLiteImplementation"("org.bouncycastle:bcprov-jdk18on:1.79")
 
     implementation("com.google.protobuf:protobuf-java:3.25.5")
     implementation("androidx.activity:activity-ktx:1.8.2")

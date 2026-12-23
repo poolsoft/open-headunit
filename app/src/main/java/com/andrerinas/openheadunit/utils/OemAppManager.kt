@@ -47,7 +47,10 @@ object OemAppManager {
             displayName = "Zlink / Zlink5",
             packageCandidates = listOf(
                 "com.zjinnova.zlink5",
-                "com.zjinnova.zlink"
+                "com.zjinnova.zlink",
+                "com.zjinnova.zlink.android",
+                "com.carletter.car",
+                "com.xyauto.carplay"
             ),
             daemonNames = listOf("zlink5.sh", "z-link", "zlink"),
             daemonScripts = listOf("/system/bin/zlink5.sh")
@@ -243,18 +246,53 @@ object OemAppManager {
         return Pair(success, out)
     }
 
+    fun createAppInfoIntent(packageName: String): android.content.Intent =
+        android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = android.net.Uri.fromParts("package", packageName, null)
+            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
+    fun softStopConflictingApps(context: Context): List<String> {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return emptyList()
+        val stopped = mutableListOf<String>()
+        for (target in KNOWN_TARGETS) {
+            for (pkg in target.packageCandidates) {
+                if (isPackageInstalled(context, pkg)) {
+                    runCatching { am.killBackgroundProcesses(pkg) }
+                    stopped.add(pkg)
+                }
+            }
+        }
+        if (stopped.isNotEmpty()) {
+            AppLog.i("OemAppManager: soft-stopped background processes for: ${stopped.joinToString()}")
+        }
+        return stopped
+    }
+
     suspend fun runAutoKillIfEnabled(context: Context) = withContext(Dispatchers.IO) {
         val settings = Settings(context)
         if (!settings.autoKillOemApps) return@withContext
 
         AppLog.i("OemAppManager: autoKillOemApps is active. Scanning for conflicting apps...")
+        val backend = checkAvailableBackend()
+        if (backend == ExecutionBackend.NONE) {
+            AppLog.w("OemAppManager: no root/ADB backend available; falling back to softStopConflictingApps")
+            softStopConflictingApps(context)
+            return@withContext
+        }
+
         val statuses = detectApps(context, checkDaemons = false)
+        var anyDisabled = false
         for (status in statuses) {
             if (status.isInstalled && status.isEnabled) {
                 AppLog.i("OemAppManager: Auto-disabling conflicting ${status.target.displayName} (${status.installedPackage})")
                 val (success, out) = disableTarget(context, status)
                 AppLog.i("OemAppManager: Auto-disable result for ${status.target.displayName}: success=$success, output=$out")
+                if (success) anyDisabled = true
             }
+        }
+        if (!anyDisabled) {
+            softStopConflictingApps(context)
         }
     }
 }

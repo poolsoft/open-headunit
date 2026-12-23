@@ -68,13 +68,19 @@ set(HUR_FFMPEG_REQUIRED_FILES
     ${FFMPEG_LIBS}
 )
 
+option(HUR_DISABLE_FFMPEG "Disable bundled FFmpeg software decoder" OFF)
+
 set(HUR_FFMPEG_READY TRUE)
-foreach(required_file IN LISTS HUR_FFMPEG_REQUIRED_FILES)
-    if(NOT EXISTS "${required_file}")
-        set(HUR_FFMPEG_READY FALSE)
-        break()
-    endif()
-endforeach()
+if(HUR_DISABLE_FFMPEG)
+    set(HUR_FFMPEG_READY FALSE)
+else()
+    foreach(required_file IN LISTS HUR_FFMPEG_REQUIRED_FILES)
+        if(NOT EXISTS "${required_file}")
+            set(HUR_FFMPEG_READY FALSE)
+            break()
+        endif()
+    endforeach()
+endif()
 
 message(STATUS "HUR FFmpeg for ${ANDROID_ABI}: ${HUR_FFMPEG_READY} (${FFMPEG_LIB_DIR})")
 

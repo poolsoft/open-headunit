@@ -260,6 +260,10 @@ class AapService : Service() {
     fun raiseCarPlayNative() = raiseCarPlayScreen(CarPlayNativeActivity.intent(this), "CarPlay native")
 
     private fun raiseCarPlayScreen(base: Intent, what: String) {
+        if (!com.andrerinas.openheadunit.BuildConfig.CARPLAY_ENABLED) {
+            AppLog.i("AapService: Ignoring $what raise, CarPlay is disabled in this variant")
+            return
+        }
         val intent = base.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
         val strategy = ActivityLaunchPolicy.chooseLaunchStrategy(
             Build.VERSION.SDK_INT, AppPermissions.isOverlayGranted(this), App.hasStartedActivity
@@ -1625,6 +1629,7 @@ class AapService : Service() {
         val uptime =
             if (projectingSinceMs == 0L) 0L else SystemClock.elapsedRealtime() - projectingSinceMs
         AppLog.i("AapService: session state $state${if (reason.isEmpty()) "" else " ($reason)"}")
+        com.andrerinas.openheadunit.embed.HeadUnitEmbedBridge.notifySessionState(state, transport)
         try {
             sendBroadcast(SessionStateIntent(state, transport, reason, uptime))
         } catch (e: Exception) {
@@ -1929,6 +1934,12 @@ class AapService : Service() {
         startService(GpsLocationService.intent(this))
         nightModeManager?.start()
 
+        if (com.andrerinas.openheadunit.BuildConfig.XYAUTO_LITE || settings.autoKillOemApps) {
+            serviceScope.launch(Dispatchers.IO) {
+                com.andrerinas.openheadunit.utils.OemAppManager.softStopConflictingApps(this@AapService)
+            }
+        }
+
         serviceScope.launch { commManager.startHandshake() }
     }
 
@@ -1941,6 +1952,10 @@ class AapService : Service() {
         trigger: ProjectionCoverPolicy.Trigger,
         allowNotificationFallback: Boolean = true,
     ): Boolean {
+        if (com.andrerinas.openheadunit.embed.HeadUnitEmbedBridge.hasAttachedSurface) {
+            AppLog.i("AapService: Skipping projection activity launch, embed surface is active")
+            return false
+        }
         if (App.isPiPActive) {
             AppLog.i("AapService: Skipping projection launch because PiP is active")
             return false
@@ -2010,12 +2025,13 @@ class AapService : Service() {
      * a second display run meanwhile.
      */
     private fun raiseProjectionOrRunScreenless() {
-        val sessionOnly = suppressNextProjectionRaise
+        val embedActive = com.andrerinas.openheadunit.embed.HeadUnitEmbedBridge.hasAttachedSurface
+        val sessionOnly = suppressNextProjectionRaise || embedActive
         val raised = launchAapProjectionActivity(ProjectionCoverPolicy.Trigger.SSL)
         armProjectionRaiseDeadline(raised)
         screenlessSession = ScreenlessSessionPolicy.startsWithoutScreen(sessionOnly, raised)
         if (screenlessSession) {
-            AppLog.i("AapService: no_ui session, starting the message loop without the projection screen")
+            AppLog.i("AapService: ${if (embedActive) "embed surface active" else "no_ui session"}, starting the message loop without the projection screen")
             serviceScope.launch { commManager.startReading() }
         }
     }

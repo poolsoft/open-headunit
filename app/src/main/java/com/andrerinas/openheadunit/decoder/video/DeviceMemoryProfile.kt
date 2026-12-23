@@ -37,6 +37,9 @@ enum class DeviceMemoryProfile {
         /** At or below this much total RAM, treat the device as constrained. */
         const val CONSTRAINED_TOTAL_RAM_MB = 1536L
 
+        /** In XYAuto lite builds, treat 2 GB head units (up to ~2150 MB) as constrained. */
+        const val CONSTRAINED_TOTAL_RAM_MB_LITE = 2150L
+
         /** At or below this heap ceiling, treat the device as constrained whatever its total RAM. */
         const val CONSTRAINED_HEAP_LIMIT_MB = 96L
 
@@ -57,9 +60,15 @@ enum class DeviceMemoryProfile {
          * A non-positive input is treated as unknown and ignored rather than as constrained, so a
          * platform that fails to report something does not silently shrink the pipeline.
          */
-        fun classify(totalRamMb: Long, heapLimitMb: Long, systemLowRamFlag: Boolean): DeviceMemoryProfile {
+        fun classify(
+            totalRamMb: Long,
+            heapLimitMb: Long,
+            systemLowRamFlag: Boolean,
+            liteProfile: Boolean = false
+        ): DeviceMemoryProfile {
             if (systemLowRamFlag) return CONSTRAINED
-            if (totalRamMb in 1..CONSTRAINED_TOTAL_RAM_MB) return CONSTRAINED
+            val ramCeiling = if (liteProfile) CONSTRAINED_TOTAL_RAM_MB_LITE else CONSTRAINED_TOTAL_RAM_MB
+            if (totalRamMb in 1..ramCeiling) return CONSTRAINED
             if (heapLimitMb in 1..CONSTRAINED_HEAP_LIMIT_MB) return CONSTRAINED
             if (totalRamMb >= AMPLE_TOTAL_RAM_MB && heapLimitMb >= AMPLE_HEAP_LIMIT_MB) return AMPLE
             return NORMAL
@@ -78,7 +87,12 @@ enum class DeviceMemoryProfile {
             }.getOrDefault(false)
 
             return DeviceMemoryReading(
-                profile = classify(totalRamMb, heapLimitMb, lowRam),
+                profile = classify(
+                    totalRamMb = totalRamMb,
+                    heapLimitMb = heapLimitMb,
+                    systemLowRamFlag = lowRam,
+                    liteProfile = com.andrerinas.openheadunit.BuildConfig.XYAUTO_LITE
+                ),
                 totalRamMb = totalRamMb,
                 heapLimitMb = heapLimitMb,
                 memoryClassMb = memoryClassMb,

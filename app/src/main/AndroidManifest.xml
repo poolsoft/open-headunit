@@ -28,6 +28,9 @@
         <package android:name="com.zjinnova.zlink" />
         <package android:name="com.syu.carlink" />
         <package android:name="com.zjinnova.zlink5" />
+        <package android:name="com.zjinnova.zlink.android" />
+        <package android:name="com.carletter.car" />
+        <package android:name="com.xyauto.carplay" />
         <package android:name="cn.manstep.phonemirrorBox" />
         <package android:name="cn.manstep.phonemirrorBox.nomap" />
         <package android:name="com.autokit" />
@@ -100,6 +103,7 @@
     <!-- Declared so the microphone type can be claimed; it is only ever requested when
          RECORD_AUDIO is actually granted, because claiming it without throws on Android 14+. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <!--
         Only requested up to API 32. From API 33 (Android 13) a granted READ_LOGS makes the app a
@@ -515,6 +519,14 @@
             android:name=".connection.self.PermissionTrampolineActivity"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:exported="false" />
+
+        <service
+            android:name=".embed.HeadUnitEmbedService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.andrerinas.openheadunit.embed.BIND_EMBED" />
+            </intent-filter>
+        </service>
 
         <provider android:name="rikka.shizuku.ShizukuProvider"
             android:authorities="${applicationId}.shizuku"

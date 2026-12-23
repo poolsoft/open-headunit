@@ -1,6 +1,10 @@
 package com.andrerinas.openheadunit
 
 import android.app.Activity
+import android.content.ComponentCallbacks2
+import android.os.Handler
+import android.os.Looper
+import com.bumptech.glide.Glide
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -213,6 +217,30 @@ class App : Application(), Application.ActivityLifecycleCallbacks {
     }
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
     override fun onActivityDestroyed(activity: Activity) {}
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_RUNNING_LOW || level >= TRIM_MEMORY_UI_HIDDEN) {
+            trimUiCaches()
+        }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        trimUiCaches()
+    }
+
+    private fun trimUiCaches() {
+        AppDrawerFragment.invalidateCache()
+        val clearGlide = Runnable {
+            runCatching { Glide.get(this).clearMemory() }
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            clearGlide.run()
+        } else {
+            Handler(Looper.getMainLooper()).post(clearGlide)
+        }
+    }
 
     companion object {
         init {

@@ -116,6 +116,18 @@ class DeviceMemoryProfileTest {
     }
 
     @Test
+    fun `lite profile classifies 2 GB units as constrained`() {
+        assertEquals(
+            DeviceMemoryProfile.CONSTRAINED,
+            DeviceMemoryProfile.classify(totalRamMb = 2048, heapLimitMb = 192, systemLowRamFlag = false, liteProfile = true)
+        )
+        assertEquals(
+            DeviceMemoryProfile.NORMAL,
+            DeviceMemoryProfile.classify(totalRamMb = 2048, heapLimitMb = 192, systemLowRamFlag = false, liteProfile = false)
+        )
+    }
+
+    @Test
     fun `the reading carries every input it decided from`() {
         val text = DeviceMemoryReading(
             profile = DeviceMemoryProfile.CONSTRAINED,
